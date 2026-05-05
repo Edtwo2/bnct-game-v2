@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BNCT: Cell Defense</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080C16;
+    --surface: #0F1525;
+    --surface-2: #161E30;
+    --surface-3: #1C2640;
+    --border: #253050;
+    --text: #E8ECF4;
+    --text-dim: #6B7A94;
+    --text-mid: #8B95A8;
+    --accent: #00D4AA;
+    --accent-dim: rgba(0,212,170,0.12);
+    --blue: #3B82F6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --red: #EF4444;
+    --red-dim: rgba(239,68,68,0.1);
+    --yellow: #FBBF24;
+    --yellow-dim: rgba(251,191,36,0.1);
+    --purple: #A78BFA;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== SUBTLE BACKGROUND ===== */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(0,212,170,0.03) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 50%, rgba(59,130,246,0.03) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .game-container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 20px;
+  }
+
+  /* ===== HEADER ===== */
+  .game-header {
+    text-align: center;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .game-header h1 {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 36px;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #00D4AA, #3B82F6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .game-header .tagline {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  .game-header .tagline em {
+    color: var(--accent);
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .tek-badge {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    border-radius: 20px;
+  }
+
+  /* ===== TOP BAR: STATS ===== */
+  .stats-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 18px;
+    text-align: center;
+    min-width: 120px;
+  }
+
+  .stat-card .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .stat-card .stat-value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  .stat-card .stat-value.green { color: var(--accent); }
+  .stat-card .stat-value.blue { color: var(--blue); }
+  .stat-card .stat-value.red { color: var(--red); }
+  .stat-card .stat-value.yellow { color: var(--yellow); }
+
+  /* ===== MAIN LAYOUT ===== */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 200px 1fr 240px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* ===== LEFT PANEL: PHASE INFO ===== */
+  .phase-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .phase-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .phase-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .phase-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+
+  .phase-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .action-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+
+  .action-btn:hover {
+    background: var(--surface-3);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .action-btn.primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  .action-btn.primary:hover {
+    background: #00e8bb;
+    color: var(--bg);
+  }
+
+  .action-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .action-btn:disabled:hover {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  /* ===== GAME BOARD ===== */
+  .board-wrapper {
+    position: relative;
+  }
+
+  .board-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .game-board {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: repeat(7, 1fr);
+    gap: 6px;
+    aspect-ratio: 1;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .cell:hover {
+    border-color: var(--text-dim);
+    transform: scale(1.04);
+  }
+
+  .cell.healthy {
+    background: var(--surface);
+    border-color: rgba(59,130,246,0.2);
+  }
+
+  .cell.healthy::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(59,130,246,0.06) 0%, transparent 70%);
+  }
+
+  .cell.tumor {
+    background: var(--red-dim);
+    border-color: rgba(239,68,68,0.4);
+  }
+
+  .cell.tumor::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(239,68,68,0.15) 0%, transparent 70%);
+  }
+
+  .cell.tumor.has-boron {
+    border-color: rgba(0,212,170,0.6);
+    box-shadow: 0 0 12px rgba(0,212,170,0.2);
+  }
+
+  .cell.healthy.has-boron {
+    border-color: rgba(0,212,170,0.3);
+  }
+
+  .cell.destroyed {
+    background: rgba(251,191,36,0.08);
+    border-color: rgba(251,191,36,0.3);
+    cursor: default;
+    animation: destroyFlash 0.5s ease-out;
+  }
+
+  .cell.destroyed::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(251,191,36,0.1) 0%, transparent 70%);
+  }
+
+  .cell.damaged {
+    background: rgba(239,68,68,0.15);
+    border-color: rgba(239,68,68,0.5);
+    cursor: default;
+    animation: damageShake 0.4s ease;
+  }
+
+  .cell.beam-path {
+    border-color: rgba(59,130,246,0.5);
+    box-shadow: 0 0 10px rgba(59,130,246,0.15);
+  }
+
+  .cell.beam-target {
+    border-color: rgba(59,130,246,0.7);
+    box-shadow: 0 0 16px rgba(59,130,246,0.25);
+    animation: beamPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes beamPulse {
+    0%, 100% { box-shadow: 0 0 10px rgba(59,130,246,0.15); }
+    50% { box-shadow: 0 0 20px rgba(59,130,246,0.35); }
+  }
+
+  @keyframes destroyFlash {
+    0% { background: rgba(251,191,36,0.4); transform: scale(1.1); }
+    100% { background: rgba(251,191,36,0.08); transform: scale(1); }
+  }
+
+  @keyframes damageShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-3px); }
+    40% { transform: translateX(3px); }
+    60% { transform: translateX(-2px); }
+    80% { transform: translateX(2px); }
+  }
+
+  .cell-type {
+    font-size: 18px;
+    z-index: 1;
+  }
+
+  .cell-label {
+    font-size: 7px;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    z-index: 1;
+  }
+
+  .boron-indicator {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--bg);
+    z-index: 2;
+    animation: boronPop 0.3s ease;
+  }
+
+  @keyframes boronPop {
+    0% { transform: scale(0); }
+    70% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+
+  /* ===== RIGHT PANEL: INFO + LOG ===== */
+  .info-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+  }
+
+  .info-card h3 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .equation-mini {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    letter-spacing: 0.5px;
+    line-height: 1.8;
+  }
+
+  .eq-color-b { color: var(--accent); }
+  .eq-color-n { color: var(--blue); }
+  .eq-color-li { color: var(--red); }
+  .eq-color-he { color: var(--red); }
+  .eq-color-e { color: var(--yellow); font-weight: 700; }
+
+  .game-log {
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .game-log::-webkit-scrollbar { width: 4px; }
+  .game-log::-webkit-scrollbar-track { background: transparent; }
+  .game-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-entry {
+    font-size: 11px;
+    color: var(--text-dim);
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    line-height: 1.4;
+    animation: logSlide 0.3s ease;
+  }
+
+  @keyframes logSlide {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-entry.success { border-left: 2px solid var(--accent); }
+  .log-entry.danger { border-left: 2px solid var(--red); }
+  .log-entry.info { border-left: 2px solid var(--blue); }
+  .log-entry.warn { border-left: 2px solid var(--yellow); }
+
+  /* Science fact card */
+  .fact-card {
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px;
+  }
+
+  .fact-card .fact-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 5px;
+  }
+
+  .fact-card p {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+
+  /* ===== QUIZ MODAL ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8,12,22,0.85);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px;
+    max-width: 500px;
+    width: 90%;
+    animation: modalPop 0.3s ease;
+  }
+
+  @keyframes modalPop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+
+  .modal .quiz-category {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--yellow);
+    margin-bottom: 14px;
+  }
+
+  .modal .question-text {
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .quiz-option {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+
+  .quiz-option:hover {
+    border-color: var(--accent);
+    background: var(--surface-3);
+  }
+
+  .quiz-option.correct {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .quiz-option.wrong {
+    border-color: var(--red);
+    background: var(--red-dim);
+    color: var(--red);
+  }
+
+  .quiz-option.disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  .quiz-feedback {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .quiz-feedback.correct-fb {
+    background: var(--accent-dim);
+    border: 1px solid rgba(0,212,170,0.25);
+    color: var(--accent);
+  }
+
+  .quiz-feedback.wrong-fb {
+    background: var(--red-dim);
+    border: 1px solid rgba(239,68,68,0.25);
+    color: #f87171;
+  }
+
+  .quiz-continue {
+    margin-top: 14px;
+    width: 100%;
+  }
+
+  /* ===== GAME OVER MODAL ===== */
+  .game-over-content {
+    text-align: center;
+  }
+
+  .game-over-content .result-icon {
+    font-size: 48px;
+    margin-bottom: 10px;
+  }
+
+  .game-over-content .final-score {
+    font-family: 'Outfit', sans-serif;
+    font-size: 40px;
+    font-weight: 900;
+    margin: 10px 0;
+  }
+
+  .game-over-content .score-breakdown {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin: 16px 0;
+  }
+
+  .game-over-content .breakdown-item {
+    text-align: center;
+  }
+
+  .game-over-content .breakdown-item .bd-val {
+    font-family: 'Outfit', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .game-over-content .breakdown-item .bd-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  /* ===== LEGEND ===== */
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1.5px solid;
+  }
+
+  .legend-swatch.healthy { background: var(--surface); border-color: rgba(59,130,246,0.3); }
+  .legend-swatch.tumor { background: var(--red-dim); border-color: rgba(239,68,68,0.4); }
+  .legend-swatch.boron { background: var(--accent-dim); border-color: var(--accent); }
+  .legend-swatch.destroyed { background: var(--yellow-dim); border-color: rgba(251,191,36,0.4); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 900px) {
+    .main-layout {
+      grid-template-columns: 1fr;
+    }
+    .game-board {
+      max-width: 400px;
+    }
+    .stats-bar { gap: 8px; }
+    .stat-card { min-width: 80px; padding: 8px 12px; }
+    .stat-card .stat-value { font-size: 18px; }
+  }
+
+  /* ===== START SCREEN ===== */
+  .start-screen {
+    text-align: center;
+    padding: 60px 20px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .start-screen h1 {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 48px;
+    background: linear-gradient(135deg, #00D4AA, #3B82F6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .start-screen .start-subtitle {
+    font-size: 16px;
+    color: var(--text-dim);
+    margin-bottom: 32px;
+  }
+
+  .start-screen .start-subtitle em {
+    color: var(--accent);
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .how-to-play {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: left;
+    margin-bottom: 28px;
+  }
+
+  .how-to-play h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .how-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .how-step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .how-step-num {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .how-step-num.green { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,212,170,0.25); }
+  .how-step-num.blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(59,130,246,0.25); }
+  .how-step-num.yellow { background: var(--yellow-dim); color: var(--yellow); border: 1px solid rgba(251,191,36,0.25); }
+  .how-step-num.red { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.25); }
+
+  .how-step-text {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.5;
+  }
+
+  .how-step-text strong {
+    color: var(--text);
+  }
+
+  .start-btn {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 14px 48px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #00D4AA, #00b894);
+    color: var(--bg);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0,212,170,0.3);
+  }
+
+  .credit {
+    margin-top: 24px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="app"></div>
+
+<script>
+const GRID_SIZE = 7;
+const TOTAL_CELLS = GRID_SIZE * GRID_SIZE;
+const TUMOR_COUNT = 10;
+const BORON_SUPPLY = 12;
+const MAX_ROUNDS = 5;
+
+const QUIZ_QUESTIONS = [
+  {
+    category: "Nuclear Equation",
+    question: "What are the two products of the B-10 neutron capture reaction (besides energy)?",
+    options: ["Lithium-7 and Helium-4 (alpha)", "Carbon-12 and Hydrogen-1", "Nitrogen-14 and Oxygen-16", "Beryllium-9 and Helium-3"],
+    correct: 0,
+    explanation: "The reaction ¹⁰B + ¹n → ⁷Li + ⁴He + 2.79 MeV produces a lithium-7 ion and an alpha particle (helium-4). Both are high-LET particles."
+  },
+  {
+    category: "Mechanism",
+    question: "Why is BNCT called a 'binary' treatment system?",
+    options: ["It uses two types of radiation", "Neither component (boron or neutrons) is harmful alone", "It treats two types of cancer", "It requires two sessions"],
+    correct: 1,
+    explanation: "BNCT is binary because the boron compound and neutron beam are each harmless individually. Only when combined inside a tumor cell does the destructive fission reaction occur."
+  },
+  {
+    category: "Particle Range",
+    question: "The alpha particle and lithium ion from the BNCT reaction travel approximately how far?",
+    options: ["~1 mm (one millimeter)", "~5 to 9 μm (one cell diameter)", "~1 cm (one centimeter)", "~100 μm (ten cell diameters)"],
+    correct: 1,
+    explanation: "The Li-7 ion travels ~5 μm and the alpha particle ~9 μm. This is roughly one cell diameter, meaning the destruction is confined to the single cell containing boron."
+  },
+  {
+    category: "Real-World Application",
+    question: "Which type of cancer is BNCT most notably used to treat in clinical trials?",
+    options: ["Skin cancer (melanoma)", "Glioblastoma (brain cancer)", "Lung cancer", "Leukemia"],
+    correct: 1,
+    explanation: "BNCT is particularly promising for glioblastoma, an aggressive brain cancer with poor prognosis. It can target tumor cells while preserving surrounding critical brain tissue."
+  },
+  {
+    category: "Boron Delivery",
+    question: "Why do boron compounds like BPA accumulate preferentially in tumor cells?",
+    options: ["Tumor cells are larger", "Tumor cells have higher metabolic uptake", "Boron is attracted to DNA mutations", "Doctors inject boron directly into tumors"],
+    correct: 1,
+    explanation: "Tumor cells have higher metabolic activity than healthy cells, causing them to uptake more of the boron carrier compound (BPA or BSH) delivered via IV infusion."
+  },
+  {
+    category: "Energy Release",
+    question: "How much energy is released in the B-10 neutron capture reaction?",
+    options: ["0.5 MeV", "2.79 MeV", "13.6 MeV", "235 MeV"],
+    correct: 1,
+    explanation: "The reaction releases 2.79 MeV of kinetic energy, carried by the lithium-7 ion and alpha particle. This energy is deposited within the single tumor cell."
+  },
+  {
+    category: "Technology",
+    question: "What technology advancement is making BNCT more accessible to hospitals?",
+    options: ["Smaller nuclear reactors", "Accelerator-based neutron sources", "Drone-delivered boron", "AI-guided radiation"],
+    correct: 1,
+    explanation: "New compact accelerator-based neutron sources are replacing nuclear reactors as the neutron source for BNCT, making the treatment viable in hospital settings worldwide."
+  },
+  {
+    category: "Key Advantage",
+    question: "What is BNCT's main advantage over conventional radiation therapy?",
+    options: ["It's cheaper", "It's cell-selective, only destroying boron-loaded cells", "It works faster", "It requires no equipment"],
+    correct: 1,
+    explanation: "Unlike conventional radiation which damages healthy and cancerous tissue alike, BNCT is cell-selective. The fission reaction only occurs in cells containing boron-10, sparing healthy tissue."
+  },
+  {
+    category: "Current Challenge",
+    question: "What is the primary current limitation of BNCT?",
+    options: ["Neutron beams are too expensive", "Achieving uniform boron distribution in tumors", "Patients can't tolerate boron", "The reaction isn't powerful enough"],
+    correct: 1,
+    explanation: "The main challenge is achieving uniform boron distribution across the entire tumor. If some tumor cells don't absorb enough boron, they won't be destroyed by the neutron beam."
+  },
+  {
+    category: "Nuclear Physics",
+    question: "What type of nuclear reaction occurs in BNCT?",
+    options: ["Nuclear fusion", "Beta decay", "Neutron capture followed by fission", "Gamma emission"],
+    correct: 2,
+    explanation: "BNCT uses a neutron capture reaction: boron-10 absorbs (captures) a thermal neutron, then undergoes nuclear fission, splitting into lithium-7 and helium-4."
+  }
+];
+
+const SCIENCE_FACTS = [
+  "Boron-10 has one of the highest neutron capture cross-sections of any stable isotope, making it ideal for BNCT.",
+  "The alpha particle from the BNCT reaction deposits ~150 keV/μm, classifying it as high-LET (Linear Energy Transfer) radiation.",
+  "BPA (boronophenylalanine) is the most commonly used boron carrier in clinical BNCT trials.",
+  "Japan approved the first accelerator-based BNCT system for clinical use in 2020 for head and neck cancers.",
+  "The BNCT reaction converts mass into energy according to Einstein's E = mc², with a Q-value of 2.79 MeV.",
+  "High-LET radiation like alpha particles causes dense ionization tracks, making DNA repair nearly impossible for the target cell.",
+  "The neutron beam used in BNCT is epithermal (0.5 eV to 10 keV), which slows to thermal energy as it penetrates tissue."
+];
+
+let gameState = {
+  screen: 'start',
+  cells: [],
+  phase: 'boron',
+  round: 1,
+  boronRemaining: BORON_SUPPLY,
+  score: 0,
+  tumorsDestroyed: 0,
+  healthyDamaged: 0,
+  totalTumors: TUMOR_COUNT,
+  tumorsRemaining: TUMOR_COUNT,
+  log: [],
+  quizQueue: [],
+  currentQuiz: null,
+  showQuiz: false,
+  gameOver: false,
+  beamDirection: null,
+  beamRow: null,
+  beamCol: null,
+  factIndex: 0
+};
+
+function initBoard() {
+  let cells = [];
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    cells.push({ type: 'healthy', hasBoron: false, destroyed: false, damaged: false });
+  }
+
+  // Place tumors randomly but not too clustered
+  let placed = 0;
+  let attempts = 0;
+  while (placed < TUMOR_COUNT && attempts < 500) {
+    const idx = Math.floor(Math.random() * TOTAL_CELLS);
+    if (cells[idx].type === 'healthy') {
+      cells[idx].type = 'tumor';
+      placed++;
+    }
+    attempts++;
+  }
+
+  return cells;
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function addLog(msg, type = 'info') {
+  gameState.log.unshift({ msg, type });
+  if (gameState.log.length > 30) gameState.log.pop();
+}
+
+function handleCellClick(idx) {
+  const cell = gameState.cells[idx];
+  if (cell.destroyed || cell.damaged) return;
+
+  if (gameState.phase === 'boron') {
+    if (gameState.boronRemaining <= 0) return;
+    if (cell.hasBoron) {
+      cell.hasBoron = false;
+      gameState.boronRemaining++;
+      addLog(`Removed B-10 from cell ${idx}`, 'info');
+    } else {
+      cell.hasBoron = true;
+      gameState.boronRemaining--;
+      const label = cell.type === 'tumor' ? 'tumor' : 'healthy';
+      addLog(`Loaded B-10 into ${label} cell ${idx}`, cell.type === 'tumor' ? 'success' : 'warn');
+    }
+  } else if (gameState.phase === 'beam') {
+    const row = Math.floor(idx / GRID_SIZE);
+    const col = idx % GRID_SIZE;
+    gameState.beamRow = row;
+    gameState.beamCol = col;
+    addLog(`Beam target set: row ${row + 1}, col ${col + 1}`, 'info');
+  }
+
+  render();
+}
+
+function fireBeam() {
+  if (gameState.beamRow === null && gameState.beamCol === null) return;
+
+  let targetCells = [];
+
+  // Beam hits the entire row and column of the target (cross pattern)
+  const r = gameState.beamRow;
+  const c = gameState.beamCol;
+
+  for (let i = 0; i < GRID_SIZE; i++) {
+    targetCells.push(r * GRID_SIZE + i); // entire row
+    const colIdx = i * GRID_SIZE + c;
+    if (!targetCells.includes(colIdx)) targetCells.push(colIdx); // entire column
+  }
+
+  let destroyed = 0;
+  let damaged = 0;
+
+  targetCells.forEach(idx => {
+    const cell = gameState.cells[idx];
+    if (cell.destroyed || cell.damaged) return;
+
+    if (cell.hasBoron && cell.type === 'tumor') {
+      cell.destroyed = true;
+      cell.hasBoron = false;
+      destroyed++;
+      gameState.tumorsDestroyed++;
+      gameState.tumorsRemaining--;
+      gameState.score += 100;
+    } else if (cell.hasBoron && cell.type === 'healthy') {
+      cell.damaged = true;
+      cell.hasBoron = false;
+      damaged++;
+      gameState.healthyDamaged++;
+      gameState.score -= 50;
+    }
+    // Cells without boron are unaffected by the beam (key BNCT principle!)
+  });
+
+  addLog(`NEUTRON BEAM FIRED! Cross pattern at row ${r + 1}, col ${c + 1}`, 'info');
+  if (destroyed > 0) addLog(`${destroyed} tumor cell(s) destroyed via B-10 capture reaction!`, 'success');
+  if (damaged > 0) addLog(`${damaged} healthy cell(s) damaged! Boron was in healthy tissue.`, 'danger');
+  if (destroyed === 0 && damaged === 0) addLog(`No boron-loaded cells in beam path. No reactions occurred.`, 'warn');
+
+  gameState.beamRow = null;
+  gameState.beamCol = null;
+  gameState.phase = 'result';
+
+  render();
+
+  // Check for quiz or next round after a delay
+  setTimeout(() => {
+    if (gameState.tumorsRemaining <= 0) {
+      endGame(true);
+    } else if (gameState.round >= MAX_ROUNDS) {
+      endGame(false);
+    } else {
+      triggerQuiz();
+    }
+  }, 800);
+}
+
+function triggerQuiz() {
+  if (gameState.quizQueue.length === 0) {
+    gameState.quizQueue = shuffleArray([...Array(QUIZ_QUESTIONS.length).keys()]);
+  }
+  const qIdx = gameState.quizQueue.pop();
+  gameState.currentQuiz = { ...QUIZ_QUESTIONS[qIdx], answered: false, selectedIdx: null };
+  gameState.showQuiz = true;
+  render();
+}
+
+function answerQuiz(optIdx) {
+  if (gameState.currentQuiz.answered) return;
+  gameState.currentQuiz.answered = true;
+  gameState.currentQuiz.selectedIdx = optIdx;
+
+  if (optIdx === gameState.currentQuiz.correct) {
+    gameState.score += 50;
+    gameState.boronRemaining = Math.min(gameState.boronRemaining + 2, 15);
+    addLog(`Quiz correct! +50 pts, +2 boron supply`, 'success');
+  } else {
+    addLog(`Quiz incorrect. The science matters!`, 'danger');
+  }
+
+  render();
+}
+
+function continueFromQuiz() {
+  gameState.showQuiz = false;
+  gameState.currentQuiz = null;
+  gameState.round++;
+  gameState.phase = 'boron';
+  gameState.factIndex = (gameState.factIndex + 1) % SCIENCE_FACTS.length;
+  render();
+}
+
+function endGame(won) {
+  gameState.gameOver = true;
+  gameState.gameWon = won;
+  render();
+}
+
+function startGame() {
+  gameState = {
+    screen: 'game',
+    cells: initBoard(),
+    phase: 'boron',
+    round: 1,
+    boronRemaining: BORON_SUPPLY,
+    score: 0,
+    tumorsDestroyed: 0,
+    healthyDamaged: 0,
+    totalTumors: TUMOR_COUNT,
+    tumorsRemaining: TUMOR_COUNT,
+    log: [],
+    quizQueue: shuffleArray([...Array(QUIZ_QUESTIONS.length).keys()]),
+    currentQuiz: null,
+    showQuiz: false,
+    gameOver: false,
+    gameWon: false,
+    beamDirection: null,
+    beamRow: null,
+    beamCol: null,
+    factIndex: 0
+  };
+  addLog('Game started. Load boron into tumor cells.', 'info');
+  addLog('Remember: only boron-loaded cells react with neutrons!', 'warn');
+  render();
+}
+
+function advanceToBeam() {
+  gameState.phase = 'beam';
+  addLog('Beam phase: click a cell to set the beam crosshair target.', 'info');
+  render();
+}
+
+function render() {
+  const app = document.getElementById('app');
+
+  if (gameState.screen === 'start') {
+    app.innerHTML = renderStartScreen();
+    document.querySelector('.start-btn').addEventListener('click', startGame);
+    return;
+  }
+
+  let html = renderHeader();
+  html += renderStatsBar();
+  html += '<div class="main-layout">';
+  html += renderPhasePanel();
+  html += renderBoard();
+  html += renderInfoPanel();
+  html += '</div>';
+  html += renderLegend();
+
+  if (gameState.showQuiz) html += renderQuizModal();
+  if (gameState.gameOver) html += renderGameOver();
+
+  app.innerHTML = html;
+  bindEvents();
+}
+
+function renderStartScreen() {
+  return `
+    <div class="start-screen">
+      <h1>BNCT: Cell Defense</h1>
+      <p class="start-subtitle">A board game about <em>Boron Neutron Capture Therapy</em></p>
+      <div class="how-to-play">
+        <h2>How to Play</h2>
+        <div class="how-steps">
+          <div class="how-step">
+            <div class="how-step-num green">1</div>
+            <div class="how-step-text"><strong>Deliver Boron:</strong> Click cells to load B-10 into them. Try to target tumor cells (red). You have limited boron supply each round.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-step-num blue">2</div>
+            <div class="how-step-text"><strong>Aim Neutron Beam:</strong> Click a cell to set the beam crosshair. The beam irradiates the entire row and column.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-step-num yellow">3</div>
+            <div class="how-step-text"><strong>Capture Reaction:</strong> Only cells with boron react. Tumor cells with B-10 are destroyed. Healthy cells with B-10 are damaged (penalty!).</div>
+          </div>
+          <div class="how-step">
+            <div class="how-step-num red">4</div>
+            <div class="how-step-text"><strong>Quiz Round:</strong> Answer a BNCT science question. Correct = bonus points + extra boron. Destroy all tumors in ${MAX_ROUNDS} rounds to win!</div>
+          </div>
+        </div>
+      </div>
+      <button class="start-btn">Start Treatment</button>
+      <p class="credit">TEK C.14C Nuclear Phenomena &middot; Johnathan Luu &middot; Period 7</p>
+    </div>
+  `;
+}
+
+function renderHeader() {
+  return `
+    <div class="game-header">
+      <h1>BNCT: Cell Defense</h1>
+      <p class="tagline">Kills cancer at the cellular level. <em>Nothing else.</em></p>
+      <div class="tek-badge">TEK C.14C &middot; JOHNATHAN LUU &middot; P7</div>
+    </div>
+  `;
+}
+
+function renderStatsBar() {
+  return `
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">Round</div>
+        <div class="stat-value blue">${gameState.round}/${MAX_ROUNDS}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Boron (B-10)</div>
+        <div class="stat-value green">${gameState.boronRemaining}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tumors Left</div>
+        <div class="stat-value red">${gameState.tumorsRemaining}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Destroyed</div>
+        <div class="stat-value yellow">${gameState.tumorsDestroyed}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Score</div>
+        <div class="stat-value green">${gameState.score}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPhasePanel() {
+  let phaseColor, phaseName, phaseDesc, buttons;
+
+  if (gameState.phase === 'boron') {
+    phaseColor = 'var(--accent)';
+    phaseName = 'Phase 1: Boron Delivery';
+    phaseDesc = 'Click cells to load B-10. Target tumor cells (red glow). Be careful: boron in healthy cells will damage them when the beam fires!';
+    buttons = `<button class="action-btn primary" id="btn-advance" ${gameState.boronRemaining === BORON_SUPPLY ? 'disabled' : ''}>Advance to Beam Phase →</button>`;
+  } else if (gameState.phase === 'beam') {
+    phaseColor = 'var(--blue)';
+    phaseName = 'Phase 2: Neutron Beam';
+    phaseDesc = 'Click a cell to set the beam crosshair. The neutron beam will irradiate the entire row and column of that cell.';
+    buttons = `<button class="action-btn primary" id="btn-fire" ${gameState.beamRow === null ? 'disabled' : ''}>Fire Neutron Beam ⚡</button>`;
+  } else {
+    phaseColor = 'var(--yellow)';
+    phaseName = 'Phase Complete';
+    phaseDesc = 'Reactions resolved. Preparing next round...';
+    buttons = '';
+  }
+
+  return `
+    <div class="phase-panel">
+      <div class="phase-title">
+        <span class="phase-indicator" style="background:${phaseColor}"></span>
+        ${phaseName}
+      </div>
+      <p class="phase-desc">${phaseDesc}</p>
+      <div class="phase-actions">${buttons}</div>
+    </div>
+  `;
+}
+
+function renderBoard() {
+  let cellsHtml = '';
+
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    const cell = gameState.cells[i];
+    const row = Math.floor(i / GRID_SIZE);
+    const col = i % GRID_SIZE;
+
+    let classes = ['cell'];
+    let icon = '';
+    let label = '';
+
+    if (cell.destroyed) {
+      classes.push('destroyed');
+      icon = '💥';
+      label = 'CLEARED';
+    } else if (cell.damaged) {
+      classes.push('damaged');
+      icon = '⚠️';
+      label = 'DAMAGED';
+    } else {
+      classes.push(cell.type);
+      if (cell.hasBoron) classes.push('has-boron');
+
+      if (cell.type === 'tumor') {
+        icon = '🔴';
+        label = 'TUMOR';
+      } else {
+        icon = '🔵';
+        label = 'HEALTHY';
+      }
+
+      // Beam targeting highlights
+      if (gameState.phase === 'beam' && gameState.beamRow !== null) {
+        if (row === gameState.beamRow || col === gameState.beamCol) {
+          classes.push('beam-path');
+        }
+        if (row === gameState.beamRow && col === gameState.beamCol) {
+          classes.push('beam-target');
+        }
+      }
+    }
+
+    const boronBadge = cell.hasBoron && !cell.destroyed && !cell.damaged
+      ? '<div class="boron-indicator">B</div>' : '';
+
+    cellsHtml += `
+      <div class="${classes.join(' ')}" data-idx="${i}">
+        ${boronBadge}
+        <span class="cell-type">${icon}</span>
+        <span class="cell-label">${label}</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="board-wrapper">
+      <div class="board-label">Tissue Grid &mdash; 7x7 Cell Matrix</div>
+      <div class="game-board">${cellsHtml}</div>
+    </div>
+  `;
+}
+
+function renderInfoPanel() {
+  const equationCard = `
+    <div class="info-card">
+      <h3>⚛️ The Reaction</h3>
+      <div class="equation-mini">
+        <span class="eq-color-b">¹⁰₅B</span> + <span class="eq-color-n">¹₀n</span> → <span class="eq-color-li">⁷₃Li</span> + <span class="eq-color-he">⁴₂He</span> + <span class="eq-color-e">2.79 MeV</span>
+      </div>
+    </div>
+  `;
+
+  const factCard = `
+    <div class="info-card">
+      <div class="fact-card">
+        <div class="fact-label">Science Fact</div>
+        <p>${SCIENCE_FACTS[gameState.factIndex]}</p>
+      </div>
+    </div>
+  `;
+
+  let logHtml = gameState.log.map(l => `<div class="log-entry ${l.type}">${l.msg}</div>`).join('');
+
+  const logCard = `
+    <div class="info-card">
+      <h3>📋 Event Log</h3>
+      <div class="game-log">${logHtml}</div>
+    </div>
+  `;
+
+  return `
+    <div class="info-panel">
+      ${equationCard}
+      ${factCard}
+      ${logCard}
+    </div>
+  `;
+}
+
+function renderLegend() {
+  return `
+    <div class="legend">
+      <div class="legend-item"><div class="legend-swatch healthy"></div> Healthy Cell</div>
+      <div class="legend-item"><div class="legend-swatch tumor"></div> Tumor Cell</div>
+      <div class="legend-item"><div class="legend-swatch boron"></div> Boron Loaded</div>
+      <div class="legend-item"><div class="legend-swatch destroyed"></div> Destroyed (Fission)</div>
+    </div>
+  `;
+}
+
+function renderQuizModal() {
+  const q = gameState.currentQuiz;
+  let optionsHtml = q.options.map((opt, i) => {
+    let cls = 'quiz-option';
+    if (q.answered) {
+      if (i === q.correct) cls += ' correct';
+      else if (i === q.selectedIdx) cls += ' wrong';
+      else cls += ' disabled';
+    }
+    return `<div class="${cls}" data-opt="${i}">${opt}</div>`;
+  }).join('');
+
+  let feedbackHtml = '';
+  if (q.answered) {
+    const isCorrect = q.selectedIdx === q.correct;
+    feedbackHtml = `
+      <div class="quiz-feedback ${isCorrect ? 'correct-fb' : 'wrong-fb'}">
+        ${isCorrect ? '✓ Correct! +50 pts, +2 boron supply.' : '✗ Incorrect.'}<br>
+        ${q.explanation}
+      </div>
+      <button class="action-btn primary quiz-continue" id="btn-quiz-continue">Continue to Round ${gameState.round + 1} →</button>
+    `;
+  }
+
+  return `
+    <div class="modal-overlay">
+      <div class="modal">
+        <h2>⚡ Knowledge Check</h2>
+        <div class="quiz-category">${q.category}</div>
+        <p class="question-text">${q.question}</p>
+        <div class="quiz-options">${optionsHtml}</div>
+        ${feedbackHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderGameOver() {
+  const won = gameState.gameWon;
+  const icon = won ? '🎉' : '💀';
+  const title = won ? 'Treatment Successful!' : 'Treatment Failed';
+  const subtitle = won
+    ? 'All tumor cells destroyed. The patient is in remission.'
+    : `${gameState.tumorsRemaining} tumor cell(s) remain. The cancer has progressed.`;
+
+  return `
+    <div class="modal-overlay">
+      <div class="modal">
+        <div class="game-over-content">
+          <div class="result-icon">${icon}</div>
+          <h2>${title}</h2>
+          <p style="color:var(--text-dim);font-size:13px;margin-top:6px;">${subtitle}</p>
+          <div class="final-score" style="color:var(--accent)">${gameState.score}</div>
+          <p style="font-size:11px;color:var(--text-dim);">FINAL SCORE</p>
+          <div class="score-breakdown">
+            <div class="breakdown-item">
+              <div class="bd-val" style="color:var(--yellow)">${gameState.tumorsDestroyed}</div>
+              <div class="bd-label">Tumors Destroyed</div>
+            </div>
+            <div class="breakdown-item">
+              <div class="bd-val" style="color:var(--red)">${gameState.healthyDamaged}</div>
+              <div class="bd-label">Healthy Damaged</div>
+            </div>
+            <div class="breakdown-item">
+              <div class="bd-val" style="color:var(--blue)">${gameState.round}</div>
+              <div class="bd-label">Rounds Used</div>
+            </div>
+          </div>
+          <button class="action-btn primary" id="btn-restart" style="width:100%;padding:12px;font-size:14px;margin-top:8px;">Play Again</button>
+          <p style="font-size:10px;color:var(--text-dim);margin-top:14px;">
+            ¹⁰₅B + ¹₀n → ⁷₃Li + ⁴₂He + 2.79 MeV<br>
+            Boron Neutron Capture Therapy &middot; TEK C.14C &middot; Johnathan Luu
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindEvents() {
+  document.querySelectorAll('.cell').forEach(el => {
+    el.addEventListener('click', () => handleCellClick(parseInt(el.dataset.idx)));
+  });
+
+  const advBtn = document.getElementById('btn-advance');
+  if (advBtn) advBtn.addEventListener('click', advanceToBeam);
+
+  const fireBtn = document.getElementById('btn-fire');
+  if (fireBtn) fireBtn.addEventListener('click', fireBeam);
+
+  document.querySelectorAll('.quiz-option').forEach(el => {
+    el.addEventListener('click', () => answerQuiz(parseInt(el.dataset.opt)));
+  });
+
+  const quizCont = document.getElementById('btn-quiz-continue');
+  if (quizCont) quizCont.addEventListener('click', continueFromQuiz);
+
+  const restartBtn = document.getElementById('btn-restart');
+  if (restartBtn) restartBtn.addEventListener('click', startGame);
+}
+
+// Initial render
+render();
+</script>
+</body>
+</html>
